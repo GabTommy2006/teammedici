@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum FamilyRole {
+  ADMIN
+  MEMBER
+  CARE_RECEIVER
+}
+
+enum AgeGroup {
+  CHILD
+  ADULT
+  SENIOR
+}
+
+enum UiMode {
+  STANDARD
+  SIMPLE
+}
+
+enum MedicationPrivacy {
+  PUBLIC
+  STATUS_ONLY
+  PRIVATE
+}
+
+enum ScheduleType {
+  FIXED_TIME
+  INTERVAL
+}
+
+enum IntakeStatus {
+  TAKEN
+  SKIPPED
+  SNOOZED
+  MISSED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  avatarUrl    String?
+  passwordHash String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  familyMemberships   FamilyMember[]
+  profiles            Profile[]
+  recordedIntakeLogs  IntakeLog[]    @relation("RecordedByUser")
+  createdPairingCodes PairingCode[]  @relation("CreatedPairingCodes")
+  sessions            AccountSession[]
+}
+
+model AccountSession {
+  tokenHash String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model RequestLimit {
+  key       String   @id
+  window    Int
+  attempts  Int
+}
+
+model Family {
+  id         String   @id @default(cuid())
+  name       String
+  timezone   String   @default("Asia/Ho_Chi_Minh")
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  members  FamilyMember[]
+  profiles Profile[]
+}
+
+model FamilyMember {
+  id       String     @id @default(cuid())
+  familyId String
+  userId   String
+  role     FamilyRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, userId])
+  @@index([userId])
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  familyId    String
+  userId      String?
+  displayName String
+  avatarUrl   String?
+  ageGroup    AgeGroup @default(ADULT)
+  uiMode      UiMode   @default(STANDARD)
+  birthYear   Int?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  family         Family          @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  medications    Medication[]
+  intakeLogs     IntakeLog[]
+  pairingCodes   PairingCode[]
+  deviceSessions DeviceSession[]
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+model Medication {
+  id                String            @id @default(cuid())
+  profileId         String
+  name              String
+  dosage            String
+  unit              String?
+  instruction       String?
+  imageUrl          String?
+  privacy           MedicationPrivacy @default(PUBLIC)
+  stockCount        Int?
+  lowStockThreshold Int?
+  isActive          Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  profile    Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  schedules  Schedule[]
+  intakeLogs IntakeLog[]
+
+  @@index([profileId, isActive])
+}
+
+model Schedule {
+  id                String       @id @default(cuid())
+  medicationId      String
+  type              ScheduleType @default(FIXED_TIME)
+  timesOfDay        String[]     @default([])
+  intervalHours     Float?
+  daysOfWeek        Int[]        @default([])
+  escalationMinutes Int          @default(15)
+  isActive          Boolean      @default(true)
+  startDate         DateTime     @default(now())
+  endDate           DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  medication Medication  @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  intakeLogs IntakeLog[]
+
+  @@index([medicationId, isActive])
+}
+
+model IntakeLog {
+  id                 String       @id @default(cuid())
+  profileId          String
+  medicationId       String
+  scheduleId         String?
+  scheduledAt        DateTime?
+  takenAt            DateTime     @default(now())
+  status             IntakeStatus @default(TAKEN)
+  note               String?
+  recordedByUserId   String?
+  recordedByDeviceId String?
+  createdAt          DateTime     @default(now())
+
+  profile          Profile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  medication       Medication     @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  schedule         Schedule?      @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  recordedByUser   User?          @relation("RecordedByUser", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  recordedByDevice DeviceSession? @relation("RecordedByDevice", fields: [recordedByDeviceId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, takenAt])
+  @@index([medicationId, takenAt])
+  @@unique([scheduleId, scheduledAt])
+}
+
+model PairingCode {
+  id              String    @id @default(cuid())
+  profileId       String
+  createdByUserId String
+  shortCode       String    @unique
+  qrTokenHash     String    @unique
+  expiresAt       DateTime
+  usedAt          DateTime?
+  failedAttempts  Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdByUser User    @relation("CreatedPairingCodes", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([shortCode, expiresAt])
+  @@index([profileId])
+}
+
+model DeviceSession {
+  id           String    @id @default(cuid())
+  profileId    String
+  deviceName   String
+  tokenHash    String    @unique
+  pushToken    String?
+  lastActiveAt DateTime  @default(now())
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  profile            Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  recordedIntakeLogs IntakeLog[] @relation("RecordedByDevice")
+
+  @@index([profileId, revokedAt])
+}
