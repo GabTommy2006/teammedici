@@ -622,6 +622,11 @@ function AuthScreen({ onAuthenticated, error }: { onAuthenticated: () => void; e
             <ShieldCheck size={15} aria-hidden="true" />
             <span>Dữ liệu sức khỏe được bảo vệ bằng mã hóa mật khẩu scrypt, xác minh email và phiên HttpOnly.</span>
           </p>
+          <p className="auth-legal-links">
+            <Link href="/privacy">Chính sách bảo mật</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/terms">Điều khoản sử dụng</Link>
+          </p>
         </div>
         )}
       </div>
