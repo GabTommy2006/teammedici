@@ -984,6 +984,93 @@ function ProfileSelectPopover({
   );
 }
 
+type SelectOption = { value: string; label: string; hint?: string };
+
+function OptionSelectPopover({
+  name,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const current = options.find(opt => opt.value === value) ?? options[0];
+
+  return (
+    <div className="profile-select-anchor" ref={ref}>
+      <input type="hidden" name={name} value={current?.value ?? ""} />
+      <button
+        type="button"
+        className="profile-select-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen(prev => !prev)}
+      >
+        <span className="profile-select-text">
+          <strong>{current?.label}</strong>
+          {current?.hint && <small>{current.hint}</small>}
+        </span>
+        <ChevronDown
+          size={15}
+          aria-hidden="true"
+          className={`scope-chevron${open ? " picker-chevron-open" : ""}`}
+        />
+      </button>
+
+      {open && (
+        <ul id={menuId} role="listbox" aria-label={label} className="scope-menu profile-select-menu">
+          {options.map(opt => {
+            const active = opt.value === current?.value;
+            return (
+              <li key={opt.value} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  className={`scope-option${active ? " is-selected" : ""}`}
+                  onClick={() => { onChange(opt.value); setOpen(false); }}
+                >
+                  <span className="scope-option-copy">
+                    <strong>{opt.label}</strong>
+                    {opt.hint && <small>{opt.hint}</small>}
+                  </span>
+                  <span className="course-picker-check" aria-hidden="true">
+                    {active && <Check size={15} />}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function MedicationForm({
   profiles,
   defaultProfileId,
@@ -1006,6 +1093,7 @@ function MedicationForm({
   const [intervalHours, setIntervalHours] = useState(String(medication?.intervalHours ?? 4));
   const [startDate, setStartDate] = useState(medication?.startDate ?? today);
   const [endDate, setEndDate] = useState(medication?.endDate ?? "");
+  const [privacy, setPrivacy] = useState<string>(medication?.privacy ?? "PUBLIC");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   function handleStartChange(nextStart: string) {
@@ -1101,7 +1189,20 @@ function MedicationForm({
       </div>
     </div>
     <label>Hướng dẫn<textarea name="instruction" defaultValue={medication?.instruction ?? ""} maxLength={500} rows={2} /></label>
-    <label>Quyền xem<select name="privacy" defaultValue={medication?.privacy ?? "PUBLIC"}><option value="PUBLIC">Chia sẻ với gia đình</option><option value="STATUS_ONLY">Chỉ chia sẻ trạng thái</option><option value="PRIVATE">Riêng tư</option></select></label>
+    <div className="field-group">
+      <span className="field-label">Quyền xem</span>
+      <OptionSelectPopover
+        name="privacy"
+        label="Quyền xem"
+        value={privacy}
+        onChange={setPrivacy}
+        options={[
+          { value: "PUBLIC", label: "Chia sẻ với gia đình", hint: "Mọi thành viên thấy tên thuốc và trạng thái" },
+          { value: "STATUS_ONLY", label: "Chỉ chia sẻ trạng thái", hint: "Ẩn tên thuốc, chỉ hiện đã uống hay chưa" },
+          { value: "PRIVATE", label: "Riêng tư", hint: "Chỉ chủ hồ sơ nhìn thấy lịch thuốc này" },
+        ]}
+      />
+    </div>
 
     {medication && (
       <div className="med-manage-bar">
@@ -1145,12 +1246,36 @@ function ProfileForm({ profile, pending, send }: { profile?: Profile; pending: b
     ...Object.fromEntries(fields),
   }), send)}>
     <label>Tên hiển thị<input name="displayName" defaultValue={profile?.displayName} required maxLength={80} /></label>
-    <label>Độ tuổi<select name="ageGroup" value={age} onChange={event => {
-      const value = event.target.value;
-      setAge(value);
-      if (!profile) setMode(value === "SENIOR" ? "SIMPLE" : "STANDARD");
-    }}>{Object.entries(ages).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
-    <label>Giao diện<select name="uiMode" value={mode} onChange={event => setMode(event.target.value)}><option value="SIMPLE">Chữ lớn</option><option value="STANDARD">Tiêu chuẩn</option></select></label>
+    <div className="field-group">
+      <span className="field-label">Độ tuổi</span>
+      <OptionSelectPopover
+        name="ageGroup"
+        label="Chọn độ tuổi"
+        value={age}
+        onChange={value => {
+          setAge(value);
+          if (!profile) setMode(value === "SENIOR" ? "SIMPLE" : "STANDARD");
+        }}
+        options={[
+          { value: "CHILD", label: ages.CHILD, hint: "Trẻ 0–6 tuổi, phụ huynh quản lý hoàn toàn" },
+          { value: "ADULT", label: ages.ADULT, hint: "Từ 13 tuổi trở lên hoặc tự theo dõi" },
+          { value: "SENIOR", label: ages.SENIOR, hint: "Ghép QR / mã 6 số, ưu tiên chữ lớn dễ bấm" },
+        ]}
+      />
+    </div>
+    <div className="field-group">
+      <span className="field-label">Giao diện</span>
+      <OptionSelectPopover
+        name="uiMode"
+        label="Chọn giao diện"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "SIMPLE", label: "Chữ lớn", hint: "Tập trung 1 cữ tiếp theo, nút bấm to rõ" },
+          { value: "STANDARD", label: "Tiêu chuẩn", hint: "Hiển thị đầy đủ danh sách cữ và chuỗi ngày" },
+        ]}
+      />
+    </div>
     <button className="primary" disabled={pending}>{pending ? "Đang lưu…" : "Lưu hồ sơ"}</button>
   </form>;
 }
