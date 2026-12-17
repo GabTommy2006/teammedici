@@ -9,17 +9,31 @@ export type Dose = {
   date: string;
   time: string;
   scheduleId: string;
+  scheduleType?: "FIXED_TIME" | "INTERVAL";
+  intervalHours?: number | null;
   name: string;
   dosage: string | null;
   instruction: string | null;
   status: "OVERDUE" | "DUE" | "UPCOMING" | "TAKEN";
+  scheduledAt?: string;
+  minutesOverdue?: number | null;
   actualAt: string | null;
   timing: "EARLY" | "LATE" | "ON_TIME" | null;
+  recordedByName?: string | null;
+  nextEligibleAt?: string | null;
+  canConfirm?: boolean;
+};
+
+export type CourseSummary = {
+  scheduleId: string;
+  name: string;
+  streak: number;
+  bestStreak?: number;
 };
 
 export type DeviceView = {
   profile: { displayName: string; uiMode: "SIMPLE" | "STANDARD" };
-  board: { date: string; timezone: string; doses: Dose[]; courses: { scheduleId: string; name: string; streak: number }[] };
+  board: { date: string; timezone: string; doses: Dose[]; courses: CourseSummary[] };
 };
 
 export async function request<T>(path: string, token?: string, body?: Record<string, unknown>): Promise<T> {

@@ -7,23 +7,25 @@
     "platforms": ["android", "ios"],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.teammedici.mobile"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#16543e",
+        "backgroundColor": "#063B2F",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "package": "app.teammedici.mobile",
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": true,
+      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.VIBRATE"]
     },
     "plugins": [
       "expo-secure-store",
       "expo-router",
       "expo-status-bar",
+      ["expo-notifications", { "color": "#0A8767" }],
       ["expo-camera", { "cameraPermission": "Cho phép Team Medici quét mã QR để ghép hồ sơ.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }]
     ]
   }
