@@ -24,7 +24,7 @@ export type DeviceView = {
 
 export async function request<T>(path: string, token?: string, body?: Record<string, unknown>): Promise<T> {
   if (!server || (!server.startsWith("https://") && !(__DEV__ && server.startsWith("http://")))) {
-    throw new ApiError(0, "Chưa cấu hình địa chỉ máy chủ TeamMedici cho bản cài này.");
+    throw new ApiError(0, "Chưa cấu hình địa chỉ máy chủ Team Medici cho bản cài này.");
   }
   const response = await fetch(`${server}${path}`, {
     method: body ? "POST" : "GET",

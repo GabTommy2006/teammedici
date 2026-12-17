@@ -615,10 +615,6 @@ export type ScheduleUpdatedaysOfWeekInput = {
   push?: number | number[]
 }
 
-export type NullableDateTimeFieldUpdateOperationsInput = {
-  set?: Date | string | null
-}
-
 export type ScheduleCreateNestedOneWithoutIntakeLogsInput = {
   create?: Prisma.XOR<Prisma.ScheduleCreateWithoutIntakeLogsInput, Prisma.ScheduleUncheckedCreateWithoutIntakeLogsInput>
   connectOrCreate?: Prisma.ScheduleCreateOrConnectWithoutIntakeLogsInput

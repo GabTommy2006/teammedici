@@ -8,12 +8,16 @@ const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function startAccountSession(userId: string) {
   const token = createToken();
-  const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS);
-  await prisma.accountSession.create({ data: { tokenHash: hashToken(token), userId, expiresAt } });
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
+  await prisma.$transaction([
+    prisma.accountSession.deleteMany({ where: { userId, expiresAt: { lte: now } } }),
+    prisma.accountSession.create({ data: { tokenHash: hashToken(token), userId, expiresAt } }),
+  ]);
   (await cookies()).set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     expires: expiresAt,
   });

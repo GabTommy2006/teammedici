@@ -9,8 +9,14 @@ const storageKey = "teammedici-device-v1";
 const statusText = { OVERDUE: "Quá giờ", DUE: "Đến giờ", UPCOMING: "Sắp tới", TAKEN: "Đã uống" };
 const timingText = { EARLY: "Sớm hơn lịch", LATE: "Muộn hơn lịch", ON_TIME: "Đúng giờ" };
 
+function actualTime(value: string, date: string, timezone: string) {
+  const actual = new Date(value);
+  const actualDate = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, dateStyle: "short" }).format(actual);
+  return new Intl.DateTimeFormat("vi-VN", { timeZone: timezone, timeStyle: "short", ...(actualDate === date ? {} : { dateStyle: "short" }) }).format(actual);
+}
+
 function Action({ label, onPress, secondary, disabled }: { label: string; onPress: () => void; secondary?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, secondary && styles.secondary, pressed && styles.pressed, disabled && styles.disabled]}>
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, secondary && styles.secondary, pressed && styles.pressed, disabled && styles.disabled]}>
     <Text style={[styles.actionText, secondary && styles.secondaryText]}>{label}</Text>
   </Pressable>;
 }
@@ -58,7 +64,7 @@ export default function HomeScreen() {
     setBusy(true);
     setError("");
     try {
-      const result = await request<{ deviceToken: string }>("/api/auth/pair-device", undefined, { ...credentials, deviceName: "Điện thoại TeamMedici" });
+      const result = await request<{ deviceToken: string }>("/api/auth/pair-device", undefined, { ...credentials, deviceName: "Điện thoại Team Medici" });
       await SecureStore.setItemAsync(storageKey, result.deviceToken);
       setToken(result.deviceToken);
     } catch (error) { setError(messageFor(error)); }
@@ -73,7 +79,7 @@ export default function HomeScreen() {
   }, [connect, pairing, token]);
 
   async function confirm(dose: Dose, time?: string) {
-    if (!token) return;
+    if (!token || !device) return;
     let actualAt: string | undefined;
     if (time !== undefined) {
       const match = time.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
@@ -86,10 +92,10 @@ export default function HomeScreen() {
     setError("");
     setNotice("");
     try {
-      const result = await request<{ timing: keyof typeof timingText }>("/api/device", token, { action: "confirm", scheduleId: dose.scheduleId, date: dose.date, time: dose.time, actualAt });
+      const result = await request<{ timing: keyof typeof timingText; actualAt: string }>("/api/device", token, { action: "confirm", scheduleId: dose.scheduleId, date: dose.date, time: dose.time, actualAt });
       setEditing(undefined);
       await load(token);
-      setNotice(`Đã ghi nhận. ${timingText[result.timing]}.`);
+      setNotice(`Đã ghi nhận lúc ${actualTime(result.actualAt, dose.date, device.board.timezone)}. ${timingText[result.timing]}.`);
     } catch (error) { setError(messageFor(error)); }
     finally { setBusy(false); }
   }
@@ -122,7 +128,7 @@ export default function HomeScreen() {
   </View></SafeAreaView>;
 
   if (!device) return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-    <Text style={styles.brand}>TeamMedici</Text>
+    <Text style={styles.brand}>Team Medici</Text>
     <Text style={styles.title}>Kết nối hồ sơ</Text>
     <Text style={styles.body}>Nhờ người thân mở mã ghép thiết bị. Bạn có thể quét mã QR hoặc nhập sáu chữ số.</Text>
     <Text style={styles.label}>Mã ghép thiết bị</Text>
@@ -139,17 +145,30 @@ export default function HomeScreen() {
   const visible = simple ? (next ? [next] : []) : doses;
 
   return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor="#16543e" />}>
-    <Text style={styles.brand}>{device.profile.displayName}</Text>
-    <Text style={styles.title}>Lịch thuốc hôm nay</Text>
-    <Text style={styles.body}>Đã uống {taken} trên {doses.length} cữ</Text>
+    <View style={styles.heading}>
+      <Text accessibilityRole="header" style={styles.title}>Lịch thuốc hôm nay</Text>
+      <Text style={styles.profile}>{device.profile.displayName}</Text>
+    </View>
+    {doses.length > 0 && <View style={styles.progress}>
+      <Text style={styles.progressText}>Đã uống {taken}/{doses.length} cữ</Text>
+      <View style={styles.track} accessible={false}>
+        <View style={[styles.fill, { width: `${taken / doses.length * 100}%` }]} />
+      </View>
+    </View>}
     {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    {visible.map(dose => <View style={styles.dose} key={dose.id}>
-      <Text style={[styles.time, dose.status === "OVERDUE" && styles.errorText]}>{dose.time} · {statusText[dose.status]}</Text>
-      <Text style={[styles.name, simple && styles.large]}>{dose.name}</Text>
-      {dose.dosage ? <Text style={[styles.body, simple && styles.largeBody]}>{dose.dosage}</Text> : null}
+    {visible.map(dose => <View style={[styles.dose, dose.status === "OVERDUE" && styles.overdueDose]} key={dose.id}>
+      <View style={styles.doseTop}>
+        <View><Text style={[styles.time, simple && styles.largeTime]}>{dose.time}</Text><Text style={styles.timeLabel}>Theo lịch</Text></View>
+        <Text style={[styles.status, dose.status === "OVERDUE" && styles.statusOverdue, dose.status === "DUE" && styles.statusDue, dose.status === "TAKEN" && styles.statusTaken]}>{statusText[dose.status]}</Text>
+      </View>
+      <Text accessibilityRole="header" style={[styles.name, simple && styles.large]}>{dose.name}</Text>
+      {dose.dosage ? <Text style={[styles.dosage, simple && styles.largeBody]}>{dose.dosage}</Text> : null}
       {dose.instruction ? <Text style={styles.body}>{dose.instruction}</Text> : null}
-      {dose.actualAt && dose.timing ? <Text style={styles.body}>{new Date(dose.actualAt).toLocaleTimeString("vi-VN", { timeZone: device.board.timezone, hour: "2-digit", minute: "2-digit" })} · {timingText[dose.timing]}</Text> : null}
+      {dose.actualAt && dose.timing ? <View style={styles.actual}>
+        <Text style={styles.label}>Uống lúc {actualTime(dose.actualAt, dose.date, device.board.timezone)}</Text>
+        <Text style={[styles.status, dose.timing === "ON_TIME" ? styles.statusTaken : styles.statusDue]}>{timingText[dose.timing]}</Text>
+      </View> : null}
       {dose.status !== "TAKEN" && <>
         <Action label={busy ? "Đang lưu…" : "Tôi vừa uống"} disabled={busy} onPress={() => Alert.alert("Xác nhận đã uống?", dose.name, [{ text: "Quay lại", style: "cancel" }, { text: "Xác nhận", onPress: () => void confirm(dose) }])} />
         {editing?.id === dose.id ? <View style={styles.editing}>
@@ -160,7 +179,7 @@ export default function HomeScreen() {
         </View> : <Action label="Nhập giờ đã uống" secondary onPress={() => { setHour(""); setEditing(dose); }} />}
       </>}
     </View>)}
-    {!visible.length && <Text style={styles.body}>{doses.length ? "Bạn đã xác nhận đủ cữ hôm nay." : "Hôm nay chưa có cữ thuốc trong lịch."}</Text>}
+    {!visible.length && <View style={styles.dose}><Text accessibilityRole="header" style={styles.name}>{doses.length ? "Đã uống đủ cữ hôm nay" : "Hôm nay chưa có cữ thuốc"}</Text></View>}
     {!simple && !!device.board.courses.length && <View style={styles.editing}>
       <Text style={styles.label}>Chuỗi ngày theo lịch thuốc</Text>
       {device.board.courses.map(course => <Text key={course.scheduleId} style={styles.body}>{course.name} · {course.streak} ngày</Text>)}
@@ -170,26 +189,41 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#f4f6f2" },
+  safe: { flex: 1, backgroundColor: "#f6f5ef" },
   content: { width: "100%", maxWidth: 660, alignSelf: "center", padding: 20, paddingBottom: 34, gap: 14 },
+  heading: { gap: 4, paddingTop: 6 },
   brand: { color: "#16543e", fontSize: 19, fontWeight: "700" },
   title: { color: "#172820", fontSize: 32, fontWeight: "700" },
+  profile: { color: "#4b6157", fontSize: 18, fontWeight: "600" },
   body: { color: "#4b6157", fontSize: 17, lineHeight: 25 },
   label: { color: "#172820", fontSize: 17, fontWeight: "600" },
   name: { fontSize: 23, fontWeight: "700", color: "#172820" },
   large: { fontSize: 31 },
-  largeBody: { fontSize: 21, lineHeight: 29 },
-  time: { color: "#16543e", fontSize: 19, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  dose: { padding: 16, gap: 11, borderWidth: 1, borderColor: "#cfdad1", borderRadius: 16, backgroundColor: "#fffefa" },
+  dosage: { color: "#172820", fontSize: 19, fontWeight: "600" },
+  largeBody: { fontSize: 23 },
+  progress: { gap: 7, paddingVertical: 6 },
+  progressText: { color: "#16543e", fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  track: { height: 6, borderRadius: 3, backgroundColor: "#d6e3d7", overflow: "hidden" },
+  fill: { height: "100%", backgroundColor: "#16543e", borderRadius: 3 },
+  time: { color: "#172820", fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  largeTime: { fontSize: 39 },
+  timeLabel: { color: "#4b6157", fontSize: 15 },
+  doseTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
+  status: { flexShrink: 1, color: "#4b6157", backgroundColor: "#eef1eb", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 7, fontSize: 16, fontWeight: "600" },
+  statusOverdue: { color: "#882e2b", backgroundColor: "#f7e9e5" },
+  statusDue: { color: "#775312", backgroundColor: "#f6eedb" },
+  statusTaken: { color: "#16543e", backgroundColor: "#e4efe6" },
+  actual: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  dose: { padding: 18, gap: 12, borderWidth: 1, borderColor: "#d5dcd2", borderRadius: 16, backgroundColor: "#fffefa" },
+  overdueDose: { borderColor: "#e3c9c2" },
   editing: { gap: 10 },
   input: { minHeight: 54, borderWidth: 1, borderColor: "#aabbaf", backgroundColor: "#fffefa", borderRadius: 10, paddingHorizontal: 14, fontSize: 22, color: "#172820" },
-  action: { minHeight: 54, borderRadius: 12, backgroundColor: "#16543e", paddingVertical: 12, paddingHorizontal: 16, justifyContent: "center", alignItems: "center" },
+  action: { minHeight: 56, borderRadius: 12, backgroundColor: "#16543e", paddingVertical: 12, paddingHorizontal: 16, justifyContent: "center", alignItems: "center" },
   actionText: { fontSize: 18, fontWeight: "700", color: "#fff", textAlign: "center" },
   secondary: { backgroundColor: "#e4efe6" },
   secondaryText: { color: "#16543e" },
   pressed: { opacity: .82 },
   disabled: { opacity: .55 },
   error: { color: "#882e2b", backgroundColor: "#f7e9e5", borderRadius: 10, padding: 12, fontSize: 16 },
-  errorText: { color: "#882e2b" },
   notice: { color: "#16543e", backgroundColor: "#e4efe6", borderRadius: 10, padding: 12, fontSize: 16 },
 });

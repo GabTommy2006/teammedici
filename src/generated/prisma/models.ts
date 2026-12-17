@@ -10,6 +10,7 @@
  */
 export type * from './models/User'
 export type * from './models/AccountSession'
+export type * from './models/EmailVerificationCode'
 export type * from './models/RequestLimit'
 export type * from './models/Family'
 export type * from './models/FamilyMember'

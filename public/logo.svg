@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Logo Team Medici">
+  <defs>
+    <style>
+      .tm-outer-stroke { stroke: #ffffff; }
+      .tm-dark-ring { fill: #0a1210; }
+      .tm-inner-disc { fill: #ffffff; }
+      .tm-star { fill: #0fa87c; }
+      @media (prefers-color-scheme: dark) {
+        .tm-outer-stroke { stroke: #243830; }
+        .tm-dark-ring { fill: #070e0c; }
+        .tm-inner-disc { fill: #12201b; }
+        .tm-star { fill: #28d39f; }
+      }
+    </style>
+    <linearGradient id="tm-ring-grad" x1="100" y1="6" x2="100" y2="194" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c9f31c" />
+      <stop offset="52%" stop-color="#58ca45" />
+      <stop offset="100%" stop-color="#0da87d" />
+    </linearGradient>
+    <linearGradient id="tm-leaf-green" x1="40" y1="75" x2="90" y2="172" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ad642" />
+      <stop offset="60%" stop-color="#45c24a" />
+      <stop offset="100%" stop-color="#14a87c" />
+    </linearGradient>
+    <linearGradient id="tm-leaf-lime" x1="46" y1="74" x2="94" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d8f71d" />
+      <stop offset="100%" stop-color="#8ae22c" />
+    </linearGradient>
+    <clipPath id="tm-inner-clip">
+      <circle cx="100" cy="100" r="75" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer lime-to-emerald ring -->
+  <circle cx="100" cy="100" r="95" fill="url(#tm-ring-grad)" class="tm-outer-stroke" stroke-width="3" />
+
+  <!-- Thin separator ring -->
+  <circle cx="100" cy="100" r="86" class="tm-inner-disc" />
+
+  <!-- Bold dark inner ring -->
+  <circle cx="100" cy="100" r="83.5" class="tm-dark-ring" />
+
+  <!-- Inner background disc -->
+  <circle cx="100" cy="100" r="76" class="tm-inner-disc" />
+
+  <!-- Clipped inner botanical mark -->
+  <g clip-path="url(#tm-inner-clip)">
+    <!-- Center 4-point star -->
+    <path
+      class="tm-star"
+      d="M 100 38 Q 104 60 119 71 Q 104 82 100 104 Q 96 82 81 71 Q 96 60 100 38 Z"
+    />
+
+    <!-- Left leaves -->
+    <g>
+      <path
+        fill="url(#tm-leaf-green)"
+        d="M 96 174 C 58 164, 28 131, 33 84 C 34 74, 36 67, 39 63 C 38 90, 46 114, 63 134 C 76 149, 88 160, 96 174 Z"
+      />
+      <path
+        fill="url(#tm-leaf-lime)"
+        d="M 96 170 C 87 148, 74 133, 60 118 C 47 104, 42 87, 43 70 C 48 90, 57 106, 72 121 C 84 134, 92 149, 96 170 Z"
+      />
+    </g>
+
+    <!-- Right leaves (exact mirror) -->
+    <g transform="translate(200, 0) scale(-1, 1)">
+      <path
+        fill="url(#tm-leaf-green)"
+        d="M 96 174 C 58 164, 28 131, 33 84 C 34 74, 36 67, 39 63 C 38 90, 46 114, 63 134 C 76 149, 88 160, 96 174 Z"
+      />
+      <path
+        fill="url(#tm-leaf-lime)"
+        d="M 96 170 C 87 148, 74 133, 60 118 C 47 104, 42 87, 43 70 C 48 90, 57 106, 72 121 C 84 134, 92 149, 96 170 Z"
+      />
+    </g>
+  </g>
+</svg>

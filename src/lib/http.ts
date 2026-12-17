@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ZodError } from "zod";
 
 export class RequestError extends Error {
@@ -8,6 +9,30 @@ export class RequestError extends Error {
 
 export function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export function clientIpKey(request: Request): string {
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  const raw = vercelIp || realIp || forwarded || "unknown";
+  return createHash("sha256").update(raw).digest("hex").slice(0, 24);
+}
+
+export function assertSameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    throw new RequestError(403, "Nguồn gửi yêu cầu không hợp lệ.");
+  }
+  const requestHost = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host).toLowerCase();
+  const configuredHost = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).host.toLowerCase() : null;
+  if (originHost !== requestHost && originHost !== configuredHost) {
+    throw new RequestError(403, "Yêu cầu từ nguồn không được phép.");
+  }
 }
 
 export async function readJson(request: Request): Promise<unknown> {

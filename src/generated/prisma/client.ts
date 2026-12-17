@@ -52,6 +52,11 @@ export type User = Prisma.UserModel
  */
 export type AccountSession = Prisma.AccountSessionModel
 /**
+ * Model EmailVerificationCode
+ * 
+ */
+export type EmailVerificationCode = Prisma.EmailVerificationCodeModel
+/**
  * Model RequestLimit
  * 
  */

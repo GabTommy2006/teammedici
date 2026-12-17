@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { json, readJson, respond } from "@/lib/http";
+import { clientIpKey, json, readJson, respond } from "@/lib/http";
 import { redeemPairingCode } from "@/lib/pairing";
 
 const deviceName = z.string().trim().min(1).max(80).default("Điện thoại gia đình");
@@ -11,6 +11,6 @@ const input = z.union([
 export function POST(request: Request) {
   return respond(async () => {
     const { deviceName: name, ...credentials } = input.parse(await readJson(request));
-    return json(await redeemPairingCode(credentials, name), 201);
+    return json(await redeemPairingCode(credentials, name, clientIpKey(request)), 201);
   });
 }

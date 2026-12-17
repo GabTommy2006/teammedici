@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "TeamMedici",
+    "name": "Team Medici",
     "slug": "teammedici",
     "scheme": "teammedici",
     "version": "0.1.0",
@@ -24,7 +24,7 @@
       "expo-secure-store",
       "expo-router",
       "expo-status-bar",
-      ["expo-camera", { "cameraPermission": "Cho phép TeamMedici quét mã QR để ghép hồ sơ.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }]
+      ["expo-camera", { "cameraPermission": "Cho phép Team Medici quét mã QR để ghép hồ sơ.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }]
     ]
   }
 }

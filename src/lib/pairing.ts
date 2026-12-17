@@ -21,8 +21,12 @@ export async function createPairingCode(profileId: string, createdByUserId: stri
   throw new RequestError(503, "Chưa tạo được mã ghép. Vui lòng thử lại.");
 }
 
-export async function redeemPairingCode(input: { qrToken: string } | { shortCode: string }, deviceName: string) {
-  await takeAttempt("device-pairing", 60, 60);
+export async function redeemPairingCode(
+  input: { qrToken: string } | { shortCode: string },
+  deviceName: string,
+  ipKey = "unknown"
+) {
+  await takeAttempt(`pair-ip:${ipKey}`, 12, 60);
   const selector = "qrToken" in input ? { qrTokenHash: hashToken(input.qrToken) } : { shortCode: input.shortCode };
   const deviceToken = createToken();
   const result = await prisma.$transaction(async (tx) => {
