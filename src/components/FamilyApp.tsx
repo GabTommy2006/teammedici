@@ -1342,6 +1342,8 @@ export function FamilyApp() {
   const [editingProfile, setEditingProfile] = useState<Profile>();
   const [editingMedication, setEditingMedication] = useState<MedicationRecord>();
   const [actualMode, setActualMode] = useState<"now" | "manual">("now");
+  const [actualDate, setActualDate] = useState("");
+  const [actualClock, setActualClock] = useState("");
   const [draggingDose, setDraggingDose] = useState<Dose | null>(null);
   const [dropActive, setDropActive] = useState(false);
 
@@ -1510,7 +1512,7 @@ export function FamilyApp() {
       dose={dose}
       timezone={board!.timezone}
       variant={variant}
-      onConfirm={() => { setActualMode("now"); setConfirming(dose); setError(""); }}
+      onConfirm={() => { setActualMode("now"); setActualDate(dose.date); setActualClock(dose.time); setConfirming(dose); setError(""); }}
       onEdit={medRecord && medRecord.canEdit ? () => { setError(""); setEditingMedication(medRecord); } : undefined}
       onDragStart={() => setDraggingDose(dose)}
       onDragEnd={() => { setDraggingDose(null); setDropActive(false); }}
@@ -1632,6 +1634,8 @@ export function FamilyApp() {
                   setDropActive(false);
                   if (draggingDose) {
                     setActualMode("now");
+                    setActualDate(draggingDose.date);
+                    setActualClock(draggingDose.time);
                     setConfirming(draggingDose);
                     setError("");
                     setDraggingDose(null);
@@ -1737,9 +1741,50 @@ export function FamilyApp() {
         <div><small>Theo lịch</small><time dateTime={confirming.scheduledAt}>{confirming.time}</time></div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <form className="fields" onSubmit={formValues(fields => ({ action: "confirm", scheduleId: confirming.scheduleId, date: confirming.date, time: confirming.scheduleType === "FIXED_TIME" ? confirming.time : undefined, actualAt: actualMode === "manual" ? new Date(String(fields.get("actualAt"))).toISOString() : undefined }), command => void send(command))}>
-        <label>Giờ uống thực tế<select value={actualMode} onChange={event => setActualMode(event.target.value === "manual" ? "manual" : "now")}><option value="now">Vừa uống</option><option value="manual">Chọn ngày và giờ</option></select></label>
-        {actualMode === "manual" && <label>Ngày giờ theo thiết bị của bạn<input name="actualAt" type="datetime-local" required /></label>}
+      <form className="fields" onSubmit={formValues(() => ({
+        action: "confirm",
+        scheduleId: confirming.scheduleId,
+        date: confirming.date,
+        time: confirming.scheduleType === "FIXED_TIME" ? confirming.time : undefined,
+        actualAt: actualMode === "manual" ? new Date(`${actualDate || confirming.date}T${actualClock || confirming.time}:00`).toISOString() : undefined,
+      }), command => void send(command))}>
+        <div className="field-group">
+          <span className="field-label">Giờ uống thực tế</span>
+          <OptionSelectPopover
+            name="actualMode"
+            label="Giờ uống thực tế"
+            value={actualMode}
+            onChange={value => setActualMode(value === "manual" ? "manual" : "now")}
+            options={[
+              { value: "now", label: "Vừa uống", hint: "Ghi nhận theo thời điểm hiện tại" },
+              { value: "manual", label: "Chọn ngày và giờ", hint: "Nhập lại thời điểm đã uống trước đó" },
+            ]}
+          />
+        </div>
+        {actualMode === "manual" && (
+          <div className="date-pair">
+            <div className="field-group">
+              <span className="field-label">Ngày uống</span>
+              <DatePopoverPicker
+                variant="field"
+                name="actualDate"
+                value={actualDate || confirming.date}
+                today={board?.today ?? confirming.date}
+                onChange={setActualDate}
+              />
+            </div>
+            <label>
+              Giờ uống
+              <input
+                name="actualClock"
+                type="time"
+                value={actualClock}
+                onChange={event => setActualClock(event.target.value)}
+                required
+              />
+            </label>
+          </div>
+        )}
         <div className="dialog-actions">
           <button className="secondary" disabled={pending} type="button" onClick={() => setConfirming(null)}>Hủy</button>
           <button className="primary" disabled={pending}>{pending ? "Đang lưu…" : "Xác nhận đã uống"}</button>
