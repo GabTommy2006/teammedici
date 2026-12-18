@@ -15,6 +15,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#063B2F",
+        "backgroundImage": "./assets/android-icon-background.png",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "package": "app.teammedici.mobile",

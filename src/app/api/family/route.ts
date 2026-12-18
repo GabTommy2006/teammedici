@@ -95,10 +95,14 @@ export function GET(request: Request) {
     const month = requestedMonth === null ? undefined : z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(requestedMonth);
     const [board, devices] = await Promise.all([
       readBoard({ familyId: selected, userId: user.id, admin }, member.family.timezone, date, new Date(), month),
-      admin ? prisma.deviceSession.findMany({
-        where: { profile: { familyId: selected }, revokedAt: null }, orderBy: { createdAt: "desc" },
+      prisma.deviceSession.findMany({
+        where: {
+          profile: { familyId: selected, ...(admin ? {} : { userId: user.id }) },
+          revokedAt: null,
+        },
+        orderBy: { createdAt: "desc" },
         select: { id: true, deviceName: true, profileId: true },
-      }) : [],
+      }),
     ]);
     return json({ user, families, board, familyId: selected, inviteCode: admin ? member.family.inviteCode : null, devices });
   });
@@ -199,7 +203,9 @@ export function POST(request: Request) {
       return json({ ok: true });
     }
 
-    if (!admin && form.action !== "medication") throw new RequestError(403, "Thao tác này dành cho quản trị viên.");
+    if (!admin && form.action !== "medication" && form.action !== "pair" && form.action !== "revoke") {
+      throw new RequestError(403, "Thao tác này dành cho quản trị viên.");
+    }
 
     if (form.action === "delete-profile") {
       const removed = await prisma.profile.deleteMany({
@@ -221,7 +227,12 @@ export function POST(request: Request) {
     }
     if (form.action === "revoke") {
       await prisma.deviceSession.updateMany({
-        where: { id: form.sessionId, profile: { familyId: form.familyId }, revokedAt: null }, data: { revokedAt: new Date() },
+        where: {
+          id: form.sessionId,
+          profile: { familyId: form.familyId, ...(admin ? {} : { userId: user.id }) },
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
       });
       return json({ ok: true });
     }
@@ -231,7 +242,9 @@ export function POST(request: Request) {
     });
     if (!profile) throw new RequestError(404, "Không tìm thấy hồ sơ.");
     if (form.action === "pair") {
-      if (profile.userId) throw new RequestError(400, "Hồ sơ này đã liên kết với tài khoản riêng.");
+      if (!admin && profile.userId !== user.id) {
+        throw new RequestError(403, "Bạn chỉ có thể tạo mã QR ghép ứng dụng cho hồ sơ của mình.");
+      }
       await takeAttempt(`pair-create:${user.id}`, 20, 600);
       return json(await createPairingCode(profile.id, user.id), 201);
     }

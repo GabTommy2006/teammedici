@@ -901,3 +901,23 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 :root[data-theme="dark"] .invite-copy-btn { background: var(--green); color: #031c15; }
 :root[data-theme="dark"] .invite-copy-btn:hover { background: #36ddb2; }
 
+
+.device-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--due-ink, #9a6408);
+  background: var(--due-soft, #fef6e4);
+  border: 1px solid color-mix(in srgb, var(--due-ink, #9a6408) 22%, transparent);
+}
+
+.device-badge.is-paired {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: color-mix(in srgb, var(--brand) 26%, transparent);
+}

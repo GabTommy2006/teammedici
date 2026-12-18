@@ -1542,7 +1542,7 @@ export function FamilyApp() {
   if (panel === "devices") panelContents = data.devices?.length ? <ul className="devices">{data.devices.map(device => <li key={device.id}>
     <span>{device.deviceName} · {board?.profiles.find(profile => profile.id === device.profileId)?.displayName}</span>
     <button className="quiet" disabled={pending} onClick={() => void send({ action: "revoke", sessionId: device.id })}>Ngắt kết nối</button>
-  </li>)}</ul> : <p>Chưa có thiết bị nào. Dùng nút Ghép thiết bị ở hồ sơ người thân.</p>;
+  </li>)}</ul> : <p>Chưa có thiết bị nào được ghép. Bấm <strong>Mã QR ghép app</strong> ở từng thành viên để kết nối điện thoại nhận thông báo mỗi ngày.</p>;
 
   return <>
     <div className="admin-shell">
@@ -1580,9 +1580,9 @@ export function FamilyApp() {
               : <p>Theo từng đợt dùng thuốc trong gia đình.</p>}
           </div>
           {board && section === "schedule" && canAddMedication && <button className="primary" onClick={() => setPanel("medication")}><Plus size={18} aria-hidden="true" />Thêm lịch thuốc</button>}
-          {board && section === "members" && admin && <div className="actions">
+          {board && section === "members" && <div className="actions">
             <button className="secondary" onClick={() => setPanel("devices")}><Smartphone size={17} aria-hidden="true" />Quản lý thiết bị</button>
-            <button className="primary" onClick={() => setPanel("profile")}><Plus size={18} aria-hidden="true" />Thêm hồ sơ</button>
+            {admin && <button className="primary" onClick={() => setPanel("profile")}><Plus size={18} aria-hidden="true" />Thêm hồ sơ</button>}
           </div>}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
@@ -1662,15 +1662,26 @@ export function FamilyApp() {
             const taken = doses.filter(dose => dose.status === "TAKEN").length;
             const late = doses.filter(dose => dose.status === "OVERDUE").length;
             const profileMeds = board.medications.filter(med => med.profileId === profile.id);
+            const canPair = admin || profile.own;
+            const pairedCount = (data.devices ?? []).filter(device => device.profileId === profile.id).length;
             return <li className="roster-row" key={profile.id}>
               <div className="roster-person">
                 <span className="initial" aria-hidden="true">{profile.displayName.trim().at(0)?.toUpperCase()}</span>
-                <div><h2>{profile.displayName}</h2><p>{ages[profile.ageGroup]} · {profile.linked ? "Tài khoản riêng" : "Hồ sơ quản lý"}</p>{profile.uiMode === "SIMPLE" && <p>Chế độ chữ lớn</p>}</div>
+                <div>
+                  <h2>{profile.displayName}</h2>
+                  <p>{ages[profile.ageGroup]} · {profile.linked ? "Tài khoản riêng" : "Hồ sơ quản lý"}{profile.uiMode === "SIMPLE" ? " · Chữ lớn" : ""}</p>
+                  {canPair && (
+                    <span className={`device-badge${pairedCount > 0 ? " is-paired" : ""}`}>
+                      <Smartphone size={13} aria-hidden="true" />
+                      {pairedCount > 0 ? `Đã ghép ${pairedCount} app nhận thông báo` : "Chưa quét QR app"}
+                    </span>
+                  )}
+                </div>
               </div>
               <p className="person-progress"><strong>{taken}/{doses.length} cữ đã uống</strong>{late > 0 && <span className="person-overdue">{late} quá giờ</span>}</p>
               <div className="person-actions">
                 {(profile.own || (admin && !profile.linked)) && <button className="quiet" aria-label={`Sửa hồ sơ ${profile.displayName}`} onClick={() => { setError(""); setEditingProfile(profile); }}><Pencil size={16} aria-hidden="true" />Sửa hồ sơ</button>}
-                {admin && !profile.linked && <button className="quiet" disabled={pending} aria-label={`Ghép thiết bị cho ${profile.displayName}`} onClick={() => void pair(profile)}><QrCode size={16} aria-hidden="true" />Ghép thiết bị</button>}
+                {canPair && <button className={pairedCount > 0 ? "quiet" : "secondary"} disabled={pending} aria-label={`Mã QR ghép app cho ${profile.displayName}`} onClick={() => void pair(profile)}><QrCode size={16} aria-hidden="true" />{pairedCount > 0 ? "Ghép thêm máy" : "Mã QR ghép app"}</button>}
               </div>
               {profileMeds.length > 0 && (
                 <div className="roster-meds" aria-label={`Đơn thuốc của ${profile.displayName}`}>
@@ -1713,7 +1724,7 @@ export function FamilyApp() {
         send={command => void send(command)}
       />
     </Sheet>}
-    {pairing && <Sheet title={`Ghép thiết bị cho ${pairing.name}`} icon={QrCode} description="Trên ứng dụng Team Medici, quét mã QR hoặc nhập mã sáu số." onClose={() => setPairing(undefined)}>
+    {pairing && <Sheet title={`Mã QR ghép app — ${pairing.name}`} icon={QrCode} description="Mở ứng dụng Team Medici trên điện thoại, quét mã QR hoặc nhập 6 chữ số để nhận chuông nhắc uống thuốc mỗi ngày cho hồ sơ này." onClose={() => setPairing(undefined)}>
       <div className="pairing">
         <div className="pairing-qr"><QRCodeSVG value={pairing.qrPayload} size={152} marginSize={4} title="Mã QR ghép thiết bị" /></div>
         <div className="pairing-code"><p>Mã ghép thiết bị</p><strong>{pairing.shortCode.slice(0, 3)} {pairing.shortCode.slice(3)}</strong><p>Dùng một lần · Hết hạn lúc {new Date(pairing.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</p></div>
